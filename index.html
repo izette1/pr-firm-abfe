@@ -139,6 +139,13 @@ const ZONE_SUBTY = [
   ['0.2 PCT ANNUAL CHANCE FLOOD HAZARD', '#f0a33a', '0.2% annual chance (500-yr) flood: shaded Zone X'],
   ['AREA OF MINIMAL FLOOD HAZARD', '#e4e3de', 'Minimal flood hazard: unshaded Zone X'],
 ];
+const EXTENT = [
+  ['1%', '#2f6fb8', '1% annual chance (100-yr) advisory floodplain'],
+  ['0.2%', '#f0a33a', '0.2% annual chance (500-yr) area outside the 1% floodplain (like shaded Zone X)'],
+];
+// in the 0.2% layer, FLD_ZONE says what type of flooding reaches the area in the 0.2% event (not a 1% zone)
+const ZONE02 = { A: 'Riverine flooding, approximate study (A-type)', AE: 'Flooding with elevation determined (AE-type)', AO: 'Shallow sheet flow (AO-type)',
+  VE: 'Coastal flooding with waves ≥ 3 ft (VE-type)', 'Coastal A Zone': 'Coastal flooding with 1.5–3 ft waves' };
 const SFHA_TF = [
   ['T', '#2f6fb8', 'Inside the Special Flood Hazard Area (1% annual chance); insurance purchase required for federally backed mortgages'],
   ['F', '#e4e3de', 'Outside the SFHA'],
@@ -149,7 +156,7 @@ const FIELDS = {
   FLD_ZONE: 'Flood zone', ZONE_SUBTY: 'Zone subtype', SFHA_TF: 'In Special Flood Hazard Area?', STATIC_BFE: 'Static base flood elevation',
   DEPTH: 'Flood depth (AO zones)', LEN_UNIT: 'Length unit', V_DATUM: 'Vertical datum', SOURCE_CIT: 'Source citation', FLD_AR_ID: 'Flood area ID',
   fld_zone: 'Flood zone', st_bfe_m: '1% static ABFE (m, PRVD02)', ST_BFE_m: '0.2% static elevation (m, PRVD02)', Depth_m: 'Flood depth (m)',
-  FLD_ZN_2PC: 'Flood zone (0.2% product)',
+  FLD_ZN_2PC: 'Flood type (0.2% product)',
   ELEV: 'Base flood elevation', BFE_LN_ID: 'BFE line ID', WTR_NM: 'Water body', STREAM_STN: 'Stream station', XS_LTR: 'Cross-section letter',
   XS_LN_TYP: 'Cross-section type', WSEL_REG: 'Regulatory water-surface elevation', WSEL: '1% water-surface elevation (L_XS_ELEV)', XS_LN_ID: 'Cross-section ID',
   LN_TYP: 'Line type', LEVEE_NM: 'Levee name', LEVEE_TYP: 'Levee type', BANK_LOC: 'Bank', OWNER: 'Owner',
@@ -183,7 +190,7 @@ const OTHER = [
   ['S_SUBMITTAL_INFO', 'outline', '#7b1fa2', 'Study submittal area (LOMR 13-02-1051P)', false],
 ];
 const NAMES = {
-  S_FLD_HAZ_AR: 'FIRM flood hazard zones', abfe1: 'ABFE 1% annual chance', abfe02: 'ABFE 0.2% annual chance',
+  S_FLD_HAZ_AR: 'FIRM flood hazard zones', abfe: 'ABFE (advisory)', abfe1: 'ABFE 1% annual chance', abfe02: 'ABFE 0.2% annual chance (full extent)',
   ...Object.fromEntries(OTHER.map(o => [o[0], o[3].split(':')[0].split(' (')[0]])),
   rios_quebradas: 'Ríos y quebradas (USGS DLG)',
 };
@@ -209,6 +216,7 @@ const map = new maplibregl.Map({
       firm: { type: 'vector', url: url('firm.pmtiles'), attribution: 'FEMA NFHL 72000C' },
       abfe1: { type: 'vector', url: url('abfe1.pmtiles'), attribution: 'FEMA ABFE / JP' },
       abfe02: { type: 'vector', url: url('abfe02.pmtiles') },
+      abfe02x: { type: 'vector', url: url('abfe02x.pmtiles') },
       rq: { type: 'vector', url: url('rios_quebradas.pmtiles'), attribution: 'USGS DLG hydrography' },
     },
     layers: [
@@ -227,17 +235,14 @@ const POLY = {
   S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(['X']), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
     schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => c[0] !== 'Coastal A Zone') }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
     labels: { FLD_ZONE: 'Zone', ZONE_SUBTY: 'Subtype', SFHA_TF: 'SFHA', STATIC_BFE: 'Static BFE' } },
-  abfe1: { src: 'abfe1', on: false, opacity: 0.55, by: 'fld_zone', hidden: { fld_zone: new Set() },
-    schemes: { fld_zone: { cls: FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])) }, st_bfe_m: { ramp: true, label: '1% static ABFE (m, PRVD02)' } },
-    labels: { fld_zone: 'Zone', st_bfe_m: 'ABFE elevation' } },
-  abfe02: { src: 'abfe02', on: false, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set() },
-    schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])) }, ST_BFE_m: { ramp: true, label: '0.2% static elevation (m, PRVD02)' } },
-    labels: { FLD_ZONE: 'Zone', ST_BFE_m: 'Elevation' } },
+  abfe: { on: false, opacity: 0.55, by: 'extent', hidden: { extent: new Set(), fld_zone: new Set() },
+    schemes: { extent: { cls: EXTENT }, fld_zone: { cls: FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])) },
+      st_bfe_m: { ramp: true, label: '1% static ABFE (m, PRVD02), from Hosted/ABFE' }, ST_BFE_m: { ramp: true, label: '0.2% static elevation (m, PRVD02), from ABFE_02pct (full 0.2% extent)' } },
+    labels: { extent: 'Flood extent', fld_zone: '1% zone', st_bfe_m: '1% elevation', ST_BFE_m: '0.2% elevation' } },
 };
 const DESCS = {
   S_FLD_HAZ_AR: 'Effective FIRM flood zones (Nov 2009 / Apr 2005 panels). Color by zone, subtype, SFHA or static BFE.',
-  abfe1: 'Advisory 1% flood zones and elevations (2018, STARR II), adopted by the JP after Hurricane María. No floodway or 0.2% zone in this layer.',
-  abfe02: 'Advisory 0.2% (500-yr) flood extent and elevations (JP service ABFE_02pct). The zone label is the 1%-type zone for that area; depth is given only in AO zones.',
+  abfe: 'Advisory Base Flood Elevations (2018, STARR II), adopted by the JP after Hurricane María. Two JP layers: the 1% floodplain (Hosted/ABFE) and the full 0.2% floodplain (ABFE_02pct), which contains the 1% area plus a wider band. No floodway is mapped.',
 };
 
 const keyExpr = (k) => k === 'ZONE_SUBTY' ? ['coalesce', ['get', k], '(blank)'] : ['get', k];
@@ -252,7 +257,28 @@ function filterFor(L) {
   const h = [...(L.hidden[L.by] || [])];
   return h.length ? ['!', ['in', keyExpr(L.by), ['literal', h]]] : true;
 }
+function applyAbfe() {
+  const L = POLY.abfe, by = L.by, on = L.on;
+  const set = (id, v) => map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
+  const hid = L.hidden[by] || new Set();
+  // abfe02 full extent is always queryable (opacity 0) so taps report it
+  set('abfe02-fill', on); set('abfe1-fill', on); set('abfe02x-fill', on && by === 'extent' && !hid.has('0.2%'));
+  set('abfe1-line', on && by !== 'ST_BFE_m'); set('abfe02-line', on && by === 'ST_BFE_m');
+  map.setFilter('abfe1-fill', null); map.setFilter('abfe02-fill', null);
+  map.setPaintProperty('abfe02-fill', 'fill-opacity', 0); map.setPaintProperty('abfe1-fill', 'fill-opacity', L.opacity);
+  map.setPaintProperty('abfe02x-fill', 'fill-color', EXTENT[1][1]); map.setPaintProperty('abfe02x-fill', 'fill-opacity', L.opacity);
+  if (by === 'extent') {
+    map.setPaintProperty('abfe1-fill', 'fill-color', EXTENT[0][1]);
+    if (hid.has('1%')) map.setPaintProperty('abfe1-fill', 'fill-opacity', 0);
+  } else if (by === 'fld_zone' || by === 'st_bfe_m') {
+    map.setPaintProperty('abfe1-fill', 'fill-color', fillColor(L)); map.setFilter('abfe1-fill', filterFor(L));
+  } else if (by === 'ST_BFE_m') {
+    map.setPaintProperty('abfe1-fill', 'fill-opacity', 0);
+    map.setPaintProperty('abfe02-fill', 'fill-color', fillColor(L)); map.setPaintProperty('abfe02-fill', 'fill-opacity', L.opacity); map.setFilter('abfe02-fill', filterFor(L));
+  }
+}
 function applyPoly(id) {
+  if (id === 'abfe') return applyAbfe();
   const L = POLY[id];
   if (!map.getLayer(id + '-fill')) return;
   map.setPaintProperty(id + '-fill', 'fill-color', fillColor(L));
@@ -266,13 +292,12 @@ function applyPoly(id) {
 
 map.on('load', () => {
   // polygons: FIRM zones at bottom, then ABFE 0.2%, then ABFE 1%
-  ['S_FLD_HAZ_AR', 'abfe02', 'abfe1'].forEach(id => {
-    const L = POLY[id];
-    map.addLayer({ id: id + '-fill', type: 'fill', source: L.src, 'source-layer': id, paint: { 'fill-color': '#888', 'fill-opacity': L.opacity } });
-    map.addLayer({ id: id + '-line', type: 'line', source: L.src, 'source-layer': id, minzoom: 12,
-      paint: { 'line-color': id === 'S_FLD_HAZ_AR' ? '#2a2a28' : (id === 'abfe1' ? '#7a2e0e' : '#8a5a00'), 'line-width': 0.6, 'line-opacity': 0.6 } });
-    applyPoly(id);
+  [['S_FLD_HAZ_AR', 'firm'], ['abfe02', 'abfe02'], ['abfe02x', 'abfe02x'], ['abfe1', 'abfe1']].forEach(([id, src]) => {
+    map.addLayer({ id: id + '-fill', type: 'fill', source: src, 'source-layer': id, paint: { 'fill-color': '#888', 'fill-opacity': 0.55 } });
+    if (id !== 'abfe02x') map.addLayer({ id: id + '-line', type: 'line', source: src, 'source-layer': id, minzoom: 12,
+      paint: { 'line-color': id === 'S_FLD_HAZ_AR' ? '#2a2a28' : '#3a3a37', 'line-width': 0.6, 'line-opacity': 0.6 } });
   });
+  applyPoly('S_FLD_HAZ_AR'); applyPoly('abfe');
   OTHER.forEach(([id, type, color, , on, srcId]) => {
     const src = srcId || 'firm';
     const vis = { visibility: on ? 'visible' : 'none' };
@@ -306,7 +331,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 
 function buildPanel() {
   const root = document.getElementById('groups');
-  ['S_FLD_HAZ_AR', 'abfe1', 'abfe02'].forEach(id => root.appendChild(polySection(id)));
+  ['S_FLD_HAZ_AR', 'abfe'].forEach(id => root.appendChild(polySection(id)));
   root.appendChild(otherSection());
 }
 function polySection(id) {
@@ -315,13 +340,13 @@ function polySection(id) {
   const hd = el('div', { class: 'hd' });
   const lab = el('label', { class: 'main' });
   const cb = el('input', { type: 'checkbox' }); cb.checked = L.on;
-  lab.append(cb, el('span', {}, `${NAMES[id]} <span class="code desc">${id === 'S_FLD_HAZ_AR' ? 'S_FLD_HAZ_AR' : id === 'abfe1' ? 'Hosted/ABFE' : 'ABFE_02pct'}</span>`));
+  lab.append(cb, el('span', {}, `${NAMES[id]} <span class="code desc">${id === 'S_FLD_HAZ_AR' ? 'S_FLD_HAZ_AR' : 'Hosted/ABFE + ABFE_02pct'}</span>`));
   hd.append(lab); sec.append(hd);
   const body = el('div', { class: 'body' + (L.on ? '' : ' hidden') });
   body.append(el('div', { class: 'desc' }, DESCS[id]));
   const seg = el('div', { class: 'seg' });
   Object.keys(L.schemes).forEach(k => {
-    const b = el('button', { 'aria-pressed': String(k === L.by) }, `${L.labels[k]} <span class="code">${k}</span>`);
+    const b = el('button', { 'aria-pressed': String(k === L.by) }, k === 'extent' ? L.labels[k] : `${L.labels[k]} <span class="code">${k}</span>`);
     b.onclick = () => { L.by = k; [...seg.children].forEach(c => c.setAttribute('aria-pressed', String(c === b))); drawLegend(); applyPoly(id); };
     seg.append(b);
   });
@@ -408,7 +433,8 @@ function fmt(k, v) {
   if (k === 'EFF_DATE' && typeof v === 'string') return v.slice(0, 10);
   return esc(v);
 }
-function describe(k, v) {
+function describe(k, v, layer) {
+  if (layer === 'abfe02' && (k === 'FLD_ZONE' || k === 'FLD_ZN_2PC')) return ZONE02[v] ? `<div class="desc">In the 0.2% event: ${esc(ZONE02[v])}</div>` : '';
   const all = [...FLD_ZONE, ...ZONE_SUBTY];
   if (k === 'FLD_ZONE' || k === 'fld_zone' || k === 'FLD_ZN_2PC' || k === 'ZONE_SUBTY') {
     const hit = all.find(c => c[0] === v); return hit ? `<div class="desc">${esc(hit[2])}</div>` : '';
@@ -435,11 +461,15 @@ map.on('click', (e) => {
   const order = ['S_FLD_HAZ_AR', 'abfe1', 'abfe02'];
   const rank = (f) => { const i = order.indexOf(f.sourceLayer); return i < 0 ? 9 : i; };
   out.sort((a, b) => rank(a) - rank(b));
+  const has = (l) => out.some(f => f.sourceLayer === l);
+  let abfeNote = '';
+  if (POLY.abfe.on && (has('abfe02') || has('abfe1')))
+    abfeNote = `<div class="feat"><h3>ABFE at this point</h3><div>${has('abfe1') ? '<b>Inside the 1% advisory floodplain</b>' : '<b>0.2% only</b>: outside the 1% advisory floodplain, inside the 0.2%'}</div></div>`;
   const body = info.querySelector('.ib');
   if (!out.length) { body.innerHTML = '<p class="desc">No visible layer here. Turn layers on in the panel, or zoom in for line layers.</p>'; }
-  else body.innerHTML = out.map(f => {
+  else body.innerHTML = abfeNote + out.map(f => {
     const p = f.properties;
-    const rows = Object.keys(p).map(k => `<tr><td>${esc(FIELDS[k] || k)} <span class="code">${esc(k)}</span></td><td>${fmt(k, p[k])}${describe(k, p[k])}</td></tr>`).join('');
+    const rows = Object.keys(p).map(k => `<tr><td>${esc(FIELDS[k] || k)} <span class="code">${esc(k)}</span></td><td>${fmt(k, p[k])}${describe(k, p[k], f.sourceLayer)}</td></tr>`).join('');
     return `<div class="feat"><h3>${esc(NAMES[f.sourceLayer] || f.sourceLayer)} <span class="code desc">${esc(f.sourceLayer)}</span></h3><table>${rows}</table></div>`;
   }).join('');
   info.style.display = 'block';
