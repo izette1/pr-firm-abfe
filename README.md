@@ -8,6 +8,7 @@ Interactive, mobile-friendly map of Puerto Rico's effective FEMA FIRM and the 20
 - Other FIRM layers: `S_BFE`, `S_XS` (joined to `L_XS_ELEV`), `S_FLD_HAZ_LN`, `S_WTR_LN`, `S_LEVEE`, `S_GEN_STRUCT`, `S_PROFIL_BASLN`, `S_CST_TSCT_LN`, `S_TSCT_BASLN`, `S_STN_START`, `S_FIRM_PAN`, `S_LOMR`, `S_POL_AR`, `S_BASE_INDEX`, `S_SUBMITTAL_INFO`
 
 **Data**
+- Ríos y quebradas: USGS 1:20,000 Digital Line Graph (DLG) hydrography for Puerto Rico (digitized 1988–90 by the USGS Caribbean District from the 7.5-minute topographic quadrangles)
 - FEMA FIRM database 72000C, 12/16/2021 (FIRM elevations in meters, MSL)
 - JP ABFE services, 2026 (elevations in meters, PRVD02)
 

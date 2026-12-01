@@ -171,7 +171,8 @@ const OTHER = [
   ['S_BFE', 'line', '#1f1f1d', 'Base flood elevation lines (1% water-surface elevation, m MSL)', true],
   ['S_XS', 'line', '#2e7d32', 'Hydraulic cross sections (with 1% water-surface elevation)', false],
   ['S_FLD_HAZ_LN', 'line', '#5c6bc0', 'Flood hazard boundary lines (zone and SFHA limits)', false],
-  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines (hydrography)', false],
+  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines (hydrography) used on the FIRM', false],
+  ['rios_quebradas', 'line', '#1f6fc4', 'Ríos y quebradas: USGS 1:20,000 Digital Line Graph hydrography (digitized 1988–90 from the 7.5-minute topographic quads). Not a FIRM layer', false, 'rq'],
   ['S_LEVEE', 'line', '#795548', 'Levees (centerlines)', false],
   ['S_GEN_STRUCT', 'line', '#ad1457', 'Structures: bridges, culverts, dams, piers, seawalls', false],
   ['S_PROFIL_BASLN', 'line', '#00838f', 'Profile baselines: stream lines used for flood-profile stationing', false],
@@ -184,6 +185,7 @@ const OTHER = [
 const NAMES = {
   S_FLD_HAZ_AR: 'FIRM flood hazard zones', abfe1: 'ABFE 1% annual chance', abfe02: 'ABFE 0.2% annual chance',
   ...Object.fromEntries(OTHER.map(o => [o[0], o[3].split(':')[0].split(' (')[0]])),
+  rios_quebradas: 'Ríos y quebradas (USGS DLG)',
 };
 
 // ---------------- map
@@ -207,6 +209,7 @@ const map = new maplibregl.Map({
       firm: { type: 'vector', url: url('firm.pmtiles'), attribution: 'FEMA NFHL 72000C' },
       abfe1: { type: 'vector', url: url('abfe1.pmtiles'), attribution: 'FEMA ABFE / JP' },
       abfe02: { type: 'vector', url: url('abfe02.pmtiles') },
+      rq: { type: 'vector', url: url('rios_quebradas.pmtiles'), attribution: 'USGS DLG hydrography' },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': dark ? '#1b1b1a' : '#f6f6f4' } },
@@ -270,12 +273,16 @@ map.on('load', () => {
       paint: { 'line-color': id === 'S_FLD_HAZ_AR' ? '#2a2a28' : (id === 'abfe1' ? '#7a2e0e' : '#8a5a00'), 'line-width': 0.6, 'line-opacity': 0.6 } });
     applyPoly(id);
   });
-  OTHER.forEach(([id, type, color, , on]) => {
+  OTHER.forEach(([id, type, color, , on, srcId]) => {
+    const src = srcId || 'firm';
     const vis = { visibility: on ? 'visible' : 'none' };
     if (type === 'outline') map.addLayer({ id: id + '-hit', type: 'fill', source: 'firm', 'source-layer': id, layout: vis, paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
     if (type === 'outline') map.addLayer({ id, type: 'line', source: 'firm', 'source-layer': id, layout: vis,
       paint: { 'line-color': color, 'line-width': id === 'S_LOMR' ? 2 : 1.2, 'line-dasharray': id === 'S_FIRM_PAN' || id === 'S_BASE_INDEX' ? [3, 2] : [1, 0] } });
-    if (type === 'line') map.addLayer({ id, type: 'line', source: 'firm', 'source-layer': id, layout: { ...vis, 'line-cap': 'round' },
+    if (type === 'line' && id === 'rios_quebradas') map.addLayer({ id, type: 'line', source: src, 'source-layer': id, layout: { ...vis, 'line-cap': 'round' },
+      paint: { 'line-color': ['match', ['get', 'CLASS'], 'Stream', '#1f6fc4', 'Stream, intermittent', '#7fb3e6', 'Ditch or canal', '#13958f', 'River bank (double-line river)', '#4a6f96', 'Shoreline / water body edge', '#4a6f96', '#9a9a94'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'CLASS'], 'Stream', 0.8, 0.5], 16, ['match', ['get', 'CLASS'], 'Stream', 2.2, 1.4]] } });
+    else if (type === 'line') map.addLayer({ id, type: 'line', source: src, 'source-layer': id, layout: { ...vis, 'line-cap': 'round' },
       paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 2.2] } });
     if (type === 'circle') map.addLayer({ id, type: 'circle', source: 'firm', 'source-layer': id, layout: vis,
       paint: { 'circle-color': color, 'circle-radius': 5, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
@@ -350,7 +357,7 @@ function polySection(id) {
 }
 function otherSection() {
   const sec = el('div', { class: 'sec' });
-  sec.append(el('div', { class: 'hd' }, '<span style="font-weight:600">Other FIRM layers</span>'));
+  sec.append(el('div', { class: 'hd' }, '<span style="font-weight:600">Other layers</span>'));
   const box = el('div', { class: 'legend' });
   OTHER.forEach(([id, type, color, d, on]) => {
     const row = el('label', { class: 'lg' + (on ? '' : ' off') });
@@ -384,7 +391,7 @@ const panel = document.getElementById('panel'), tg = document.getElementById('to
 tg.onclick = () => { const o = panel.classList.toggle('open'); tg.setAttribute('aria-expanded', o); tg.querySelector('.chev').textContent = o ? 'Close ▼' : 'Layers ▲'; };
 
 // zoom hint for line layers
-const MINZ = { S_FLD_HAZ_LN: 11, S_XS: 11, S_BFE: 11, S_CST_TSCT_LN: 11, S_STN_START: 11, S_GEN_STRUCT: 12, S_LEVEE: 10, S_PROFIL_BASLN: 10, S_TSCT_BASLN: 10, S_WTR_LN: 9 };
+const MINZ = { rios_quebradas: 9, S_FLD_HAZ_LN: 11, S_XS: 11, S_BFE: 11, S_CST_TSCT_LN: 11, S_STN_START: 11, S_GEN_STRUCT: 12, S_LEVEE: 10, S_PROFIL_BASLN: 10, S_TSCT_BASLN: 10, S_WTR_LN: 9 };
 function updateHint() {
   const z = map.getZoom();
   const need = Object.entries(MINZ).filter(([id, mz]) => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible' && z < mz);
