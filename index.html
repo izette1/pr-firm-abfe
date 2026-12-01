@@ -171,7 +171,7 @@ const OTHER = [
   ['S_BFE', 'line', '#1f1f1d', 'Base flood elevation lines (1% water-surface elevation, m MSL)', true],
   ['S_XS', 'line', '#2e7d32', 'Hydraulic cross sections (with 1% water-surface elevation)', false],
   ['S_FLD_HAZ_LN', 'line', '#5c6bc0', 'Flood hazard boundary lines (zone and SFHA limits)', false],
-  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines (hydrography) used on the FIRM', false],
+  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines used on the FIRM. Not a complete stream network: it holds only the water features FEMA mapped as flooding sources, so coverage is uneven (denser in the east, sparse in the center and west). For a fuller network, turn on rios_quebradas', false],
   ['rios_quebradas', 'line', '#1f6fc4', 'Ríos y quebradas: USGS 1:20,000 Digital Line Graph hydrography (digitized 1988–90 from the 7.5-minute topographic quads). Not a FIRM layer', false, 'rq'],
   ['S_LEVEE', 'line', '#795548', 'Levees (centerlines)', false],
   ['S_GEN_STRUCT', 'line', '#ad1457', 'Structures: bridges, culverts, dams, piers, seawalls', false],
