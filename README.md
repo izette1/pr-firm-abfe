@@ -9,7 +9,7 @@ Interactive, mobile-friendly map of Puerto Rico's effective FEMA FIRM and the 20
 
 **Data**
 - FEMA FIRM database 72000C, 12/16/2021 (FIRM elevations in meters, MSL)
-- JP ABFE services, exported 12/1/2026 (elevations in meters, PRVD02)
+- JP ABFE services (2026) (elevations in meters, PRVD02)
 
 Tiles are PMTiles in `data/`, built with `build_tiles.py`. The site is static and runs on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root).
 
