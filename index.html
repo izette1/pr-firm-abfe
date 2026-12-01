@@ -236,7 +236,7 @@ const POLY = {
     schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => c[0] !== 'Coastal A Zone') }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
     labels: { FLD_ZONE: 'Zone', ZONE_SUBTY: 'Subtype', SFHA_TF: 'SFHA', STATIC_BFE: 'Static BFE' } },
   abfe: { on: false, opacity: 0.55, by: 'extent', hidden: { extent: new Set(), fld_zone: new Set() },
-    schemes: { extent: { cls: EXTENT }, fld_zone: { cls: FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])) },
+    schemes: { extent: { cls: EXTENT }, fld_zone: { cls: [...FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])), ['0.2%', '#f0a33a', '0.2% only: outside the 1% floodplain (no zone label; shown for context)']] },
       st_bfe_m: { ramp: true, label: '1% static ABFE (m, PRVD02), from Hosted/ABFE' }, ST_BFE_m: { ramp: true, label: '0.2% static elevation (m, PRVD02), from ABFE_02pct (full 0.2% extent)' } },
     labels: { extent: 'Flood extent', fld_zone: '1% zone', st_bfe_m: '1% elevation', ST_BFE_m: '0.2% elevation' } },
 };
@@ -262,19 +262,19 @@ function applyAbfe() {
   const set = (id, v) => map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
   const hid = L.hidden[by] || new Set();
   // abfe02 full extent is always queryable (opacity 0) so taps report it
-  set('abfe02-fill', on); set('abfe1-fill', on); set('abfe02x-fill', on && by === 'extent' && !hid.has('0.2%'));
-  set('abfe1-line', on && by !== 'ST_BFE_m'); set('abfe02-line', on && by === 'ST_BFE_m');
-  map.setFilter('abfe1-fill', null); map.setFilter('abfe02-fill', null);
+  set('abfe02-fill', on); set('abfe1-fill', on); set('abfe02x-fill', on && (by === 'extent' || by === 'fld_zone') && !hid.has('0.2%'));
+  set('abfe1-line', on && by !== 'ST_BFE_m' && !(by === 'extent' && hid.has('1%'))); set('abfe02-line', on && by === 'ST_BFE_m');
+  map.setFilter('abfe1-fill', null); map.setFilter('abfe02-fill', null); map.setFilter('abfe1-line', null); map.setFilter('abfe02-line', null);
   map.setPaintProperty('abfe02-fill', 'fill-opacity', 0); map.setPaintProperty('abfe1-fill', 'fill-opacity', L.opacity);
   map.setPaintProperty('abfe02x-fill', 'fill-color', EXTENT[1][1]); map.setPaintProperty('abfe02x-fill', 'fill-opacity', L.opacity);
   if (by === 'extent') {
     map.setPaintProperty('abfe1-fill', 'fill-color', EXTENT[0][1]);
     if (hid.has('1%')) map.setPaintProperty('abfe1-fill', 'fill-opacity', 0);
   } else if (by === 'fld_zone' || by === 'st_bfe_m') {
-    map.setPaintProperty('abfe1-fill', 'fill-color', fillColor(L)); map.setFilter('abfe1-fill', filterFor(L));
+    map.setPaintProperty('abfe1-fill', 'fill-color', fillColor(L)); map.setFilter('abfe1-fill', filterFor(L)); map.setFilter('abfe1-line', filterFor(L));
   } else if (by === 'ST_BFE_m') {
     map.setPaintProperty('abfe1-fill', 'fill-opacity', 0);
-    map.setPaintProperty('abfe02-fill', 'fill-color', fillColor(L)); map.setPaintProperty('abfe02-fill', 'fill-opacity', L.opacity); map.setFilter('abfe02-fill', filterFor(L));
+    map.setPaintProperty('abfe02-fill', 'fill-color', fillColor(L)); map.setPaintProperty('abfe02-fill', 'fill-opacity', L.opacity); map.setFilter('abfe02-fill', filterFor(L)); map.setFilter('abfe02-line', filterFor(L));
   }
 }
 function applyPoly(id) {
