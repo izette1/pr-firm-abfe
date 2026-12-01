@@ -215,7 +215,7 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
 // state: symbology + hidden classes per polygon layer
 const POLY = {
-  S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
+  S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(['X']), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
     schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => c[0] !== 'Coastal A Zone') }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
     labels: { FLD_ZONE: 'Zone', ZONE_SUBTY: 'Subtype', SFHA_TF: 'SFHA', STATIC_BFE: 'Static BFE' } },
   abfe1: { src: 'abfe1', on: false, opacity: 0.55, by: 'fld_zone', hidden: { fld_zone: new Set() },
