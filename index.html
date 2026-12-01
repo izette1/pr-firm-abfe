@@ -230,10 +230,16 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-le
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
+// FIRM zone legend: X split into shaded / unshaded, as on the paper FIRM
+const FIRM_ZONES = FLD_ZONE.filter(c => c[0] !== 'Coastal A Zone').flatMap(c => c[0] !== 'X' ? [c] : [
+  ['X (0.2%, shaded)', '#f0a33a', '0.2% annual chance (500-yr) flood, outside the 1% floodplain'],
+  ['X (minimal, unshaded)', '#e4e3de', 'Minimal flood hazard, outside the 0.2% floodplain'],
+]);
+
 // state: symbology + hidden classes per polygon layer
 const POLY = {
-  S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(['X']), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
-    schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => c[0] !== 'Coastal A Zone') }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
+  S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(['X (minimal, unshaded)']), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
+    schemes: { FLD_ZONE: { cls: FIRM_ZONES }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
     labels: { FLD_ZONE: 'Zone', ZONE_SUBTY: 'Subtype', SFHA_TF: 'SFHA', STATIC_BFE: 'Static BFE' } },
   abfe: { on: false, opacity: 0.55, by: 'extent', hidden: { extent: new Set(), fld_zone: new Set() },
     schemes: { extent: { cls: EXTENT }, fld_zone: { cls: [...FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])), ['0.2%', '#f0a33a', '0.2% only: outside the 1% floodplain (no zone label; shown for context)']] },
@@ -245,7 +251,10 @@ const DESCS = {
   abfe: 'Advisory Base Flood Elevations (2018, STARR II), adopted by the JP after Hurricane María. Two JP layers: the 1% floodplain (Hosted/ABFE) and the full 0.2% floodplain (ABFE_02pct), which contains the 1% area plus a wider band. No floodway is mapped.',
 };
 
-const keyExpr = (k) => k === 'ZONE_SUBTY' ? ['coalesce', ['get', k], '(blank)'] : ['get', k];
+const keyExpr = (k) => k === 'ZONE_SUBTY' ? ['coalesce', ['get', k], '(blank)']
+  : k === 'FLD_ZONE' ? ['case', ['==', ['get', 'FLD_ZONE'], 'X'],
+      ['case', ['==', ['get', 'ZONE_SUBTY'], '0.2 PCT ANNUAL CHANCE FLOOD HAZARD'], 'X (0.2%, shaded)', 'X (minimal, unshaded)'], ['get', 'FLD_ZONE']]
+  : ['get', k];
 function fillColor(L) {
   const s = L.schemes[L.by];
   if (s.ramp) return ['case', ['has', L.by], ['interpolate', ['linear'], ['to-number', ['get', L.by]], ...ELEV_STOPS], 'rgba(0,0,0,0)'];
