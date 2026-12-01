@@ -13,4 +13,6 @@ Interactive, mobile-friendly map of Puerto Rico's effective FEMA FIRM and the 20
 
 Tiles are PMTiles in `data/`, built with `build_tiles.py`. The site is static and runs on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root).
 
-For reference only; not an official flood zone determination.
+Visualization by Dr. Luisa I. Feliciano-Cruz, Department of Civil Engineering and Surveying, University of Puerto Rico at Mayagüez (UPRM).
+
+**Not an official product.** This map is not produced, provided or endorsed by FEMA or the Junta de Planificación, and it is not a flood zone determination. For official maps, use FEMA's Flood Map Service Center (https://msc.fema.gov) and the JP.

@@ -24,6 +24,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
 #panel { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 14px 40px; }
 h1 { font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
 .sub { color: var(--muted); font-size: .8rem; margin: 0 0 10px; }
+.credit { font-size: .78rem; color: var(--muted); margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.credit b { color: var(--fg); font-weight: 600; }
+.credit a { color: var(--fg); }
+#toggle .tsub { display: block; font: .72rem system-ui, sans-serif; color: var(--muted); margin-top: 2px; }
 .sec { border-top: 1px solid var(--line); padding: 10px 0 6px; }
 .sec > .hd { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .sec > .hd label.main { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
@@ -90,11 +94,13 @@ h1 { font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
 <body>
 <div id="app">
   <aside id="panel">
-    <button id="toggle" aria-expanded="false"><span class="grab"></span><h1>PR flood maps: FIRM &amp; ABFE</h1><span class="chev">Layers ▲</span></button>
+    <button id="toggle" aria-expanded="false"><span class="grab"></span><h1>PR flood maps: FIRM &amp; ABFE<span class="tsub">UPRM visualization · not an official FEMA product</span></h1><span class="chev">Layers ▲</span></button>
     <div class="deskhead">
       <h1>Puerto Rico flood maps: FIRM and ABFE</h1>
-      <p class="sub">Effective FEMA FIRM (database 72000C, reissued Dec 2021) and the 2018 Advisory Base Flood Elevations (ABFE) adopted by the Junta de Planificación. Tap or click the map to see every layer at that point.</p>
+      <p class="sub">Interactive comparison of the effective FEMA FIRM (database 72000C, reissued Dec 2021) and the 2018 Advisory Base Flood Elevations (ABFE) adopted by the Junta de Planificación. Tap or click the map to see every layer at that point.</p>
     </div>
+    <p class="credit">Visualization by <b>Dr. Luisa I. Feliciano-Cruz</b>, Department of Civil Engineering and Surveying, <b>University of Puerto Rico at Mayagüez (UPRM)</b>.<br>
+    <b>Not an official product.</b> This map is not produced, provided or endorsed by FEMA or the Junta de Planificación, and is not a flood zone determination. It displays their public data for education and research. For official maps, use FEMA's <a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener">Flood Map Service Center</a> and the Junta de Planificación.</p>
 
     <div class="sec">
       <div class="hd"><span style="font-weight:600">Basemap</span></div>
@@ -107,7 +113,7 @@ h1 { font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
 
     <div class="sec">
       <p class="note"><b>Datums and units differ.</b> FIRM elevations (BFE, static BFE, WSEL) are in <b>meters, MSL</b>. ABFE elevations are in <b>meters, PRVD02</b> (converted from feet). Don't compare the two directly without a datum conversion.</p>
-      <p class="note">Sources: FEMA FIRM database 72000C (12/16/2021); JP <span class="code">Hosted/ABFE</span> (1%) and <span class="code">ABFE_02pct</span> (0.2%) services, exported Dec 1, 2026. Line layers appear when zoomed in. For reference only, not an official determination.</p>
+      <p class="note">Sources: FEMA FIRM database 72000C (12/16/2021); JP <span class="code">Hosted/ABFE</span> (1%) and <span class="code">ABFE_02pct</span> (0.2%) services, exported Dec 1, 2026. Line layers appear when zoomed in. Data may differ from the current official versions.</p>
     </div>
   </aside>
   <div id="map"><div id="info"><div class="ih"><span>At this point</span><button class="x" aria-label="Close">✕</button></div><div class="ib"></div></div><div class="zoomhint" id="zoomhint"></div></div>
