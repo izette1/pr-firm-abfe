@@ -191,8 +191,11 @@ const map = new maplibregl.Map({
   style: {
     version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
     sources: {
-      light: { type: 'raster', tileSize: 256, tiles: ['a', 'b', 'c', 'd'].map(s => `https://${s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}@2x.png`),
-        attribution: '© OpenStreetMap contributors © CARTO', maxzoom: 19 },
+      light: { type: 'raster', tileSize: 256, maxzoom: 16,
+        tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${dark ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base'}/MapServer/tile/{z}/{y}/{x}`],
+        attribution: 'Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors' },
+      lightref: { type: 'raster', tileSize: 256, maxzoom: 16,
+        tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${dark ? 'World_Dark_Gray_Reference' : 'World_Light_Gray_Reference'}/MapServer/tile/{z}/{y}/{x}`] },
       sat: { type: 'raster', tileSize: 256, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
         attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', maxzoom: 19 },
       firm: { type: 'vector', url: url('firm.pmtiles'), attribution: 'FEMA NFHL 72000C' },
@@ -279,6 +282,7 @@ map.on('load', () => {
     layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'XS_LTR'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, visibility: 'none' }, paint: halo });
   map.addLayer({ id: 'hl', type: 'circle', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     paint: { 'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': getComputedStyle(document.documentElement).getPropertyValue('--hl').trim() || '#c8501e', 'circle-stroke-width': 3 } });
+  map.addLayer({ id: 'base-ref', type: 'raster', source: 'lightref' }, 'hl');
   buildPanel();
   updateHint();
 });
@@ -365,6 +369,7 @@ function otherSection() {
 document.querySelectorAll('#basemap button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#basemap button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   map.setLayoutProperty('base-light', 'visibility', b.dataset.v === 'light' ? 'visible' : 'none');
+  map.setLayoutProperty('base-ref', 'visibility', b.dataset.v === 'light' ? 'visible' : 'none');
   map.setLayoutProperty('base-sat', 'visibility', b.dataset.v === 'sat' ? 'visible' : 'none');
 });
 
