@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Puerto Rico flood maps: FIRM and ABFE</title>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/pmtiles.js"></script>
+<style>
+:root {
+  --bg: #ffffff; --panel: #f6f6f4; --fg: #1f1f1d; --muted: #6b6b66; --line: #d9d8d3;
+  --shadow: 0 2px 12px rgba(0,0,0,.14); --accent: #1f1f1d; --hl: #c8501e;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1b1a; --panel: #242422; --fg: #ecebe6; --muted: #a3a29b; --line: #3a3a37;
+          --shadow: 0 2px 12px rgba(0,0,0,.5); --accent: #ecebe6; --hl: #f08a5d; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#app { position: fixed; inset: 0; display: grid; grid-template-columns: 360px 1fr; }
+#map { position: relative; height: 100%; }
+#panel { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 14px 40px; }
+h1 { font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
+.sub { color: var(--muted); font-size: .8rem; margin: 0 0 10px; }
+.sec { border-top: 1px solid var(--line); padding: 10px 0 6px; }
+.sec > .hd { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.sec > .hd label.main { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.code { font: 600 .78rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.desc { color: var(--muted); font-size: .8rem; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin: 6px 0; }
+.seg button { font: inherit; font-size: .78rem; border: 0; background: var(--bg); color: var(--fg); padding: 6px 9px;
+  cursor: pointer; border-right: 1px solid var(--line); min-height: 32px; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.legend { display: grid; gap: 2px; margin: 4px 0 2px; }
+.lg { display: grid; grid-template-columns: 18px 16px 1fr; gap: 6px; align-items: start; padding: 3px 2px; border-radius: 4px; cursor: pointer; }
+.lg:hover { background: color-mix(in srgb, var(--line) 50%, transparent); }
+.lg input { margin: 2px 0 0; }
+.sw { width: 16px; height: 12px; border-radius: 2px; margin-top: 2px; border: 1px solid rgba(0,0,0,.15); }
+.sw.ln { height: 0; border: 0; border-top: 3px solid; margin-top: 8px; border-radius: 0; }
+.lg .t { display: flex; flex-direction: column; }
+.lg.off .t { opacity: .45; }
+.ramp { height: 10px; border-radius: 3px; margin: 6px 0 2px; border: 1px solid rgba(0,0,0,.1); }
+.rampl { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); }
+.op { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); margin: 4px 0; }
+.op input { flex: 1; }
+.body.hidden { display: none; }
+.note { font-size: .75rem; color: var(--muted); margin: 6px 0 0; }
+.note b { color: var(--fg); font-weight: 600; }
+#info { position: absolute; right: 10px; top: 10px; width: 340px; max-height: calc(100% - 20px); overflow: auto;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); display: none; z-index: 3; }
+#info .ih { position: sticky; top: 0; background: var(--bg); display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+#info .ib { padding: 4px 10px 10px; }
+#info .x { font: inherit; font-size: 1.1rem; border: 0; background: none; color: var(--fg); cursor: pointer; width: 32px; height: 32px; }
+.feat { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.feat:last-child { border-bottom: 0; }
+.feat h3 { margin: 0 0 4px; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
+.feat table { border-collapse: collapse; width: 100%; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.feat td { padding: 2px 0; vertical-align: top; }
+.feat td:first-child { color: var(--muted); padding-right: 10px; width: 55%; }
+.feat td .code { color: var(--muted); font-weight: 400; }
+#toggle { display: none; }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+.zoomhint { position: absolute; left: 10px; bottom: 30px; font-size: .75rem; color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 85%, transparent); padding: 3px 7px; border-radius: 4px; pointer-events: none; z-index: 2; }
+.zoomhint:empty { display: none; }
+@media (max-width: 760px) {
+  #app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 62vh; z-index: 4; border-right: 0;
+    border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; box-shadow: var(--shadow);
+    transform: translateY(calc(100% - 58px)); transition: transform .25s ease; padding-top: 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  #panel.open { transform: none; }
+  #toggle { display: flex; position: sticky; top: 0; z-index: 2; background: var(--panel); width: calc(100% + 28px);
+    margin: 0 -14px 6px; padding: 8px 14px 6px; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: var(--fg);
+    align-items: center; justify-content: space-between; cursor: pointer; min-height: 58px; }
+  #toggle .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); position: absolute; left: 50%; top: 6px; transform: translateX(-50%); }
+  #toggle h1 { font-size: 1.1rem; margin: 6px 0 0; text-align: left; }
+  #toggle .chev { font-size: .8rem; color: var(--muted); margin-top: 6px; }
+  .deskhead { display: none; }
+  #info { left: 8px; right: 8px; width: auto; top: 8px; max-height: 45vh; }
+  .zoomhint { bottom: 70px; }
+  .lg { padding: 5px 2px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <button id="toggle" aria-expanded="false"><span class="grab"></span><h1>PR flood maps: FIRM &amp; ABFE</h1><span class="chev">Layers ▲</span></button>
+    <div class="deskhead">
+      <h1>Puerto Rico flood maps: FIRM and ABFE</h1>
+      <p class="sub">Effective FEMA FIRM (database 72000C, reissued Dec 2021) and the 2018 Advisory Base Flood Elevations (ABFE) adopted by the Junta de Planificación. Tap or click the map to see every layer at that point.</p>
+    </div>
+
+    <div class="sec">
+      <div class="hd"><span style="font-weight:600">Basemap</span></div>
+      <div class="seg" id="basemap">
+        <button data-v="light" aria-pressed="true">Map</button><button data-v="sat" aria-pressed="false">Satellite</button><button data-v="none" aria-pressed="false">None</button>
+      </div>
+    </div>
+
+    <div id="groups"></div>
+
+    <div class="sec">
+      <p class="note"><b>Datums and units differ.</b> FIRM elevations (BFE, static BFE, WSEL) are in <b>meters, MSL</b>. ABFE elevations are in <b>meters, PRVD02</b> (converted from feet). Don't compare the two directly without a datum conversion.</p>
+      <p class="note">Sources: FEMA FIRM database 72000C (12/16/2021); JP <span class="code">Hosted/ABFE</span> (1%) and <span class="code">ABFE_02pct</span> (0.2%) services, exported Dec 1, 2026. Line layers appear when zoomed in. For reference only, not an official determination.</p>
+    </div>
+  </aside>
+  <div id="map"><div id="info"><div class="ih"><span>At this point</span><button class="x" aria-label="Close">✕</button></div><div class="ib"></div></div><div class="zoomhint" id="zoomhint"></div></div>
+</div>
+
+<script>
+// ---------------- definitions
+const FLD_ZONE = [
+  ['A',   '#8ec3e6', '1% annual chance flood; no BFE (approximate study)'],
+  ['AE',  '#2f6fb8', '1% annual chance flood; BFE determined (detailed study)'],
+  ['AH',  '#8a6fc4', '1% shallow flooding, ponding (1–3 ft); BFE determined'],
+  ['AO',  '#b48ad8', '1% shallow flooding, sheet flow (1–3 ft); depth given'],
+  ['A99', '#7fbf8a', '1% flood; protected by a flood-control system under construction'],
+  ['VE',  '#d9480f', '1% coastal flood with waves ≥ 3 ft (coastal high hazard area)'],
+  ['Coastal A Zone', '#f2a65a', 'ABFE only: coastal area with 1.5–3 ft waves, between the VE zone and the LiMWA'],
+  ['X',   '#cfcfca', 'Outside the 1% floodplain (0.2% or minimal hazard; see subtype)'],
+  ['D',   '#8c8c86', 'Possible but undetermined flood hazard'],
+];
+const ZONE_SUBTY = [
+  ['(blank)', '#2f6fb8', 'No subtype: standard 1% zone (A, AE, AH, AO, A99, VE), or zone D'],
+  ['FLOODWAY', '#c62828', 'Regulatory floodway: channel + overbanks kept free of encroachment (one-foot rise rule)'],
+  ['RIVERINE FLOODWAY SHOWN IN COASTAL ZONE', '#7f1d1d', 'Riverine floodway that extends into a coastal (VE) zone'],
+  ['0.2 PCT ANNUAL CHANCE FLOOD HAZARD', '#f0a33a', '0.2% annual chance (500-yr) flood: shaded Zone X'],
+  ['AREA OF MINIMAL FLOOD HAZARD', '#e4e3de', 'Minimal flood hazard: unshaded Zone X'],
+];
+const SFHA_TF = [
+  ['T', '#2f6fb8', 'Inside the Special Flood Hazard Area (1% annual chance); insurance purchase required for federally backed mortgages'],
+  ['F', '#e4e3de', 'Outside the SFHA'],
+];
+const ELEV_STOPS = [1, '#e6f0f8', 2, '#b9d4ec', 3, '#7fb0dc', 4, '#4a8bc8', 6, '#2a66a8', 9, '#1c4880', 14, '#0d2550'];
+
+const FIELDS = {
+  FLD_ZONE: 'Flood zone', ZONE_SUBTY: 'Zone subtype', SFHA_TF: 'In Special Flood Hazard Area?', STATIC_BFE: 'Static base flood elevation',
+  DEPTH: 'Flood depth (AO zones)', LEN_UNIT: 'Length unit', V_DATUM: 'Vertical datum', SOURCE_CIT: 'Source citation', FLD_AR_ID: 'Flood area ID',
+  fld_zone: 'Flood zone', st_bfe_m: '1% static ABFE (m, PRVD02)', ST_BFE_m: '0.2% static elevation (m, PRVD02)', Depth_m: 'Flood depth (m)',
+  FLD_ZN_2PC: 'Flood zone (0.2% product)',
+  ELEV: 'Base flood elevation', BFE_LN_ID: 'BFE line ID', WTR_NM: 'Water body', STREAM_STN: 'Stream station', XS_LTR: 'Cross-section letter',
+  XS_LN_TYP: 'Cross-section type', WSEL_REG: 'Regulatory water-surface elevation', WSEL: '1% water-surface elevation (L_XS_ELEV)', XS_LN_ID: 'Cross-section ID',
+  LN_TYP: 'Line type', LEVEE_NM: 'Levee name', LEVEE_TYP: 'Levee type', BANK_LOC: 'Bank', OWNER: 'Owner',
+  STRUCT_TYP: 'Structure type', STRUCT_NM: 'Structure name', LOC_DESC: 'Location', SEGMT_NAME: 'Segment', WATER_TYP: 'Water type',
+  R_ST_DESC: 'Reach start', R_END_DESC: 'Reach end', TBASE_TYP: 'Baseline type', TRAN_NO: 'Transect number', METHOD: 'Method',
+  SHORE_TYP: 'Shoreline type', START_ID: 'Start ID', START_DESC: 'Start description', FIRM_PAN: 'FIRM panel', PANEL: 'Panel number',
+  SUFFIX: 'Panel suffix', EFF_DATE: 'Effective date', PANEL_TYP: 'Panel type', SCALE: 'Map scale', CASE_NO: 'Case number', STATUS: 'Status',
+  POL_NAME1: 'Community', CID: 'Community ID (CID)', COMM_NO: 'Community number', ANI_TF: 'Area not included?', BASE_ID: 'Base map ID',
+  FILENAME: 'Image file', BASE_DATE: 'Base map date', CASE_DESC: 'Case description', STUDY_TYP: 'Study type', HYDRO_MDL: 'Hydrologic model', HYDRA_MDL: 'Hydraulic model',
+};
+const UNIT_M = new Set(['STATIC_BFE', 'DEPTH', 'ELEV', 'WSEL_REG', 'WSEL', 'st_bfe_m', 'ST_BFE_m', 'Depth_m']);
+const DATUM = { STATIC_BFE: 'MSL', ELEV: 'MSL', WSEL_REG: 'MSL', WSEL: 'MSL' };
+
+// other FIRM layers: [layer, type, color, description, default on]
+const OTHER = [
+  ['S_FIRM_PAN', 'outline', '#6b6b66', 'FIRM panel index: panel number, suffix and effective date', false],
+  ['S_LOMR', 'outline', '#c8501e', 'Letters of Map Revision (LOMR): areas revised after the FIRM', true],
+  ['S_POL_AR', 'outline', '#3f3f3b', 'Political areas: NFIP community boundaries', false],
+  ['S_BFE', 'line', '#1f1f1d', 'Base flood elevation lines (1% water-surface elevation, m MSL)', true],
+  ['S_XS', 'line', '#2e7d32', 'Hydraulic cross sections (with 1% water-surface elevation)', false],
+  ['S_FLD_HAZ_LN', 'line', '#5c6bc0', 'Flood hazard boundary lines (zone and SFHA limits)', false],
+  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines (hydrography)', false],
+  ['S_LEVEE', 'line', '#795548', 'Levees (centerlines)', false],
+  ['S_GEN_STRUCT', 'line', '#ad1457', 'Structures: bridges, culverts, dams, piers, seawalls', false],
+  ['S_PROFIL_BASLN', 'line', '#00838f', 'Profile baselines: stream lines used for flood-profile stationing', false],
+  ['S_CST_TSCT_LN', 'line', '#ef6c00', 'Coastal transects (wave and surge analysis)', false],
+  ['S_TSCT_BASLN', 'line', '#8d6e63', 'Coastal transect baselines', false],
+  ['S_STN_START', 'circle', '#00695c', 'Stream stationing start points', false],
+  ['S_BASE_INDEX', 'outline', '#9e9e9e', 'Base map (orthoimagery) tile index', false],
+  ['S_SUBMITTAL_INFO', 'outline', '#7b1fa2', 'Study submittal area (LOMR 13-02-1051P)', false],
+];
+const NAMES = {
+  S_FLD_HAZ_AR: 'FIRM flood hazard zones', abfe1: 'ABFE 1% annual chance', abfe02: 'ABFE 0.2% annual chance',
+  ...Object.fromEntries(OTHER.map(o => [o[0], o[3].split(':')[0].split(' (')[0]])),
+};
+
+// ---------------- map
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', protocol.tile);
+const url = (f) => 'pmtiles://' + new URL('data/' + f, location.href).href;
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+const map = new maplibregl.Map({
+  container: 'map', hash: true, center: [-66.45, 18.22], zoom: 8.3, minZoom: 6, maxZoom: 19, attributionControl: { compact: true },
+  style: {
+    version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+    sources: {
+      light: { type: 'raster', tileSize: 256, tiles: ['a', 'b', 'c', 'd'].map(s => `https://${s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}@2x.png`),
+        attribution: '© OpenStreetMap contributors © CARTO', maxzoom: 19 },
+      sat: { type: 'raster', tileSize: 256, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+        attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', maxzoom: 19 },
+      firm: { type: 'vector', url: url('firm.pmtiles'), attribution: 'FEMA NFHL 72000C' },
+      abfe1: { type: 'vector', url: url('abfe1.pmtiles'), attribution: 'FEMA ABFE / JP' },
+      abfe02: { type: 'vector', url: url('abfe02.pmtiles') },
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': dark ? '#1b1b1a' : '#f6f6f4' } },
+      { id: 'base-light', type: 'raster', source: 'light' },
+      { id: 'base-sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } },
+    ],
+  },
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-left');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+
+// state: symbology + hidden classes per polygon layer
+const POLY = {
+  S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
+    schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => c[0] !== 'Coastal A Zone') }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
+    labels: { FLD_ZONE: 'Zone', ZONE_SUBTY: 'Subtype', SFHA_TF: 'SFHA', STATIC_BFE: 'Static BFE' } },
+  abfe1: { src: 'abfe1', on: false, opacity: 0.55, by: 'fld_zone', hidden: { fld_zone: new Set() },
+    schemes: { fld_zone: { cls: FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])) }, st_bfe_m: { ramp: true, label: '1% static ABFE (m, PRVD02)' } },
+    labels: { fld_zone: 'Zone', st_bfe_m: 'ABFE elevation' } },
+  abfe02: { src: 'abfe02', on: false, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set() },
+    schemes: { FLD_ZONE: { cls: FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])) }, ST_BFE_m: { ramp: true, label: '0.2% static elevation (m, PRVD02)' } },
+    labels: { FLD_ZONE: 'Zone', ST_BFE_m: 'Elevation' } },
+};
+const DESCS = {
+  S_FLD_HAZ_AR: 'Effective FIRM flood zones (Nov 2009 / Apr 2005 panels). Color by zone, subtype, SFHA or static BFE.',
+  abfe1: 'Advisory 1% flood zones and elevations (2018, STARR II), adopted by the JP after Hurricane María. No floodway or 0.2% zone in this layer.',
+  abfe02: 'Advisory 0.2% (500-yr) flood extent and elevations (JP service ABFE_02pct). The zone label is the 1%-type zone for that area; depth is given only in AO zones.',
+};
+
+const keyExpr = (k) => k === 'ZONE_SUBTY' ? ['coalesce', ['get', k], '(blank)'] : ['get', k];
+function fillColor(L) {
+  const s = L.schemes[L.by];
+  if (s.ramp) return ['case', ['has', L.by], ['interpolate', ['linear'], ['to-number', ['get', L.by]], ...ELEV_STOPS], 'rgba(0,0,0,0)'];
+  const m = ['match', keyExpr(L.by)]; s.cls.forEach(c => m.push(c[0], c[1])); m.push('#bbbbbb'); return m;
+}
+function filterFor(L) {
+  const s = L.schemes[L.by];
+  if (s.ramp) return ['has', L.by];
+  const h = [...(L.hidden[L.by] || [])];
+  return h.length ? ['!', ['in', keyExpr(L.by), ['literal', h]]] : true;
+}
+function applyPoly(id) {
+  const L = POLY[id];
+  if (!map.getLayer(id + '-fill')) return;
+  map.setPaintProperty(id + '-fill', 'fill-color', fillColor(L));
+  map.setPaintProperty(id + '-fill', 'fill-opacity', L.opacity);
+  map.setFilter(id + '-fill', filterFor(L));
+  map.setFilter(id + '-line', filterFor(L));
+  const v = L.on ? 'visible' : 'none';
+  map.setLayoutProperty(id + '-fill', 'visibility', v);
+  map.setLayoutProperty(id + '-line', 'visibility', v);
+}
+
+map.on('load', () => {
+  // polygons: FIRM zones at bottom, then ABFE 0.2%, then ABFE 1%
+  ['S_FLD_HAZ_AR', 'abfe02', 'abfe1'].forEach(id => {
+    const L = POLY[id];
+    map.addLayer({ id: id + '-fill', type: 'fill', source: L.src, 'source-layer': id, paint: { 'fill-color': '#888', 'fill-opacity': L.opacity } });
+    map.addLayer({ id: id + '-line', type: 'line', source: L.src, 'source-layer': id, minzoom: 12,
+      paint: { 'line-color': id === 'S_FLD_HAZ_AR' ? '#2a2a28' : (id === 'abfe1' ? '#7a2e0e' : '#8a5a00'), 'line-width': 0.6, 'line-opacity': 0.6 } });
+    applyPoly(id);
+  });
+  OTHER.forEach(([id, type, color, , on]) => {
+    const vis = { visibility: on ? 'visible' : 'none' };
+    if (type === 'outline') map.addLayer({ id: id + '-hit', type: 'fill', source: 'firm', 'source-layer': id, layout: vis, paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
+    if (type === 'outline') map.addLayer({ id, type: 'line', source: 'firm', 'source-layer': id, layout: vis,
+      paint: { 'line-color': color, 'line-width': id === 'S_LOMR' ? 2 : 1.2, 'line-dasharray': id === 'S_FIRM_PAN' || id === 'S_BASE_INDEX' ? [3, 2] : [1, 0] } });
+    if (type === 'line') map.addLayer({ id, type: 'line', source: 'firm', 'source-layer': id, layout: { ...vis, 'line-cap': 'round' },
+      paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 2.2] } });
+    if (type === 'circle') map.addLayer({ id, type: 'circle', source: 'firm', 'source-layer': id, layout: vis,
+      paint: { 'circle-color': color, 'circle-radius': 5, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
+  });
+  // labels
+  const halo = { 'text-color': dark ? '#ecebe6' : '#1f1f1d', 'text-halo-color': dark ? '#1b1b1a' : '#ffffff', 'text-halo-width': 1.5 };
+  map.addLayer({ id: 'S_BFE-lbl', type: 'symbol', source: 'firm', 'source-layer': 'S_BFE', minzoom: 14,
+    layout: { 'symbol-placement': 'line-center', 'text-field': ['concat', ['to-string', ['get', 'ELEV']], ' m'], 'text-font': ['Open Sans Semibold'], 'text-size': 11 }, paint: halo });
+  map.addLayer({ id: 'S_XS-lbl', type: 'symbol', source: 'firm', 'source-layer': 'S_XS', minzoom: 14, filter: ['has', 'XS_LTR'],
+    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'XS_LTR'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, visibility: 'none' }, paint: halo });
+  map.addLayer({ id: 'hl', type: 'circle', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    paint: { 'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': getComputedStyle(document.documentElement).getPropertyValue('--hl').trim() || '#c8501e', 'circle-stroke-width': 3 } });
+  buildPanel();
+  updateHint();
+});
+
+// ---------------- panel
+const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function buildPanel() {
+  const root = document.getElementById('groups');
+  ['S_FLD_HAZ_AR', 'abfe1', 'abfe02'].forEach(id => root.appendChild(polySection(id)));
+  root.appendChild(otherSection());
+}
+function polySection(id) {
+  const L = POLY[id];
+  const sec = el('div', { class: 'sec' });
+  const hd = el('div', { class: 'hd' });
+  const lab = el('label', { class: 'main' });
+  const cb = el('input', { type: 'checkbox' }); cb.checked = L.on;
+  lab.append(cb, el('span', {}, `${NAMES[id]} <span class="code desc">${id === 'S_FLD_HAZ_AR' ? 'S_FLD_HAZ_AR' : id === 'abfe1' ? 'Hosted/ABFE' : 'ABFE_02pct'}</span>`));
+  hd.append(lab); sec.append(hd);
+  const body = el('div', { class: 'body' + (L.on ? '' : ' hidden') });
+  body.append(el('div', { class: 'desc' }, DESCS[id]));
+  const seg = el('div', { class: 'seg' });
+  Object.keys(L.schemes).forEach(k => {
+    const b = el('button', { 'aria-pressed': String(k === L.by) }, `${L.labels[k]} <span class="code">${k}</span>`);
+    b.onclick = () => { L.by = k; [...seg.children].forEach(c => c.setAttribute('aria-pressed', String(c === b))); drawLegend(); applyPoly(id); };
+    seg.append(b);
+  });
+  body.append(seg);
+  const lg = el('div'); body.append(lg);
+  const op = el('label', { class: 'op' }, 'Opacity '); const r = el('input', { type: 'range', min: '0.1', max: '1', step: '0.05' }); r.value = L.opacity;
+  r.oninput = () => { L.opacity = +r.value; applyPoly(id); }; op.append(r); body.append(op);
+  sec.append(body);
+  cb.onchange = () => { L.on = cb.checked; body.classList.toggle('hidden', !L.on); applyPoly(id); };
+  function drawLegend() {
+    lg.replaceChildren();
+    const s = L.schemes[L.by];
+    if (s.ramp) {
+      const st = []; for (let i = 0; i < ELEV_STOPS.length; i += 2) st.push(`${ELEV_STOPS[i + 1]} ${(i / (ELEV_STOPS.length - 2)) * 100}%`);
+      lg.append(el('div', { class: 'desc' }, s.label), el('div', { class: 'ramp', style: `background:linear-gradient(90deg,${st.join(',')})` }),
+        el('div', { class: 'rampl' }, ELEV_STOPS.filter((_, i) => i % 2 === 0).map(v => `<span>${v}</span>`).join('')),
+        el('div', { class: 'desc' }, 'Polygons without an elevation are hidden in this view.'));
+      return;
+    }
+    const box = el('div', { class: 'legend' });
+    const hid = L.hidden[L.by] || (L.hidden[L.by] = new Set());
+    s.cls.forEach(([v, color, d]) => {
+      const row = el('label', { class: 'lg' + (hid.has(v) ? ' off' : '') });
+      const c = el('input', { type: 'checkbox' }); c.checked = !hid.has(v);
+      c.onchange = () => { c.checked ? hid.delete(v) : hid.add(v); row.classList.toggle('off', !c.checked); applyPoly(id); };
+      row.append(c, el('span', { class: 'sw', style: `background:${color}` }), el('span', { class: 't' }, `<span class="code">${esc(v)}</span><span class="desc">${esc(d)}</span>`));
+      box.append(row);
+    });
+    lg.append(box);
+  }
+  drawLegend();
+  return sec;
+}
+function otherSection() {
+  const sec = el('div', { class: 'sec' });
+  sec.append(el('div', { class: 'hd' }, '<span style="font-weight:600">Other FIRM layers</span>'));
+  const box = el('div', { class: 'legend' });
+  OTHER.forEach(([id, type, color, d, on]) => {
+    const row = el('label', { class: 'lg' + (on ? '' : ' off') });
+    const c = el('input', { type: 'checkbox' }); c.checked = on;
+    const sw = type === 'line' ? `<span class="sw ln" style="border-top-color:${color}"></span>`
+      : type === 'circle' ? `<span class="sw" style="background:${color};border-radius:50%;width:12px"></span>`
+      : `<span class="sw" style="background:transparent;border:2px ${id === 'S_FIRM_PAN' || id === 'S_BASE_INDEX' ? 'dashed' : 'solid'} ${color}"></span>`;
+    c.onchange = () => {
+      const v = c.checked ? 'visible' : 'none';
+      map.setLayoutProperty(id, 'visibility', v);
+      ['-lbl', '-hit'].forEach(s => { if (map.getLayer(id + s)) map.setLayoutProperty(id + s, 'visibility', v); });
+      row.classList.toggle('off', !c.checked); updateHint();
+    };
+    row.append(c, el('span', {}, sw), el('span', { class: 't' }, `<span class="code">${id}</span><span class="desc">${esc(d)}</span>`));
+    box.append(row);
+  });
+  sec.append(box);
+  return sec;
+}
+
+// basemap
+document.querySelectorAll('#basemap button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#basemap button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  map.setLayoutProperty('base-light', 'visibility', b.dataset.v === 'light' ? 'visible' : 'none');
+  map.setLayoutProperty('base-sat', 'visibility', b.dataset.v === 'sat' ? 'visible' : 'none');
+});
+
+// mobile sheet
+const panel = document.getElementById('panel'), tg = document.getElementById('toggle');
+tg.onclick = () => { const o = panel.classList.toggle('open'); tg.setAttribute('aria-expanded', o); tg.querySelector('.chev').textContent = o ? 'Close ▼' : 'Layers ▲'; };
+
+// zoom hint for line layers
+const MINZ = { S_FLD_HAZ_LN: 11, S_XS: 11, S_BFE: 11, S_CST_TSCT_LN: 11, S_STN_START: 11, S_GEN_STRUCT: 12, S_LEVEE: 10, S_PROFIL_BASLN: 10, S_TSCT_BASLN: 10, S_WTR_LN: 9 };
+function updateHint() {
+  const z = map.getZoom();
+  const need = Object.entries(MINZ).filter(([id, mz]) => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible' && z < mz);
+  document.getElementById('zoomhint').textContent = need.length ? `Zoom in to see: ${need.map(n => n[0]).join(', ')}` : '';
+}
+map.on('zoomend', updateHint);
+
+// ---------------- identify
+const info = document.getElementById('info');
+info.querySelector('.x').onclick = () => { info.style.display = 'none'; map.getSource('hl').setData({ type: 'FeatureCollection', features: [] }); };
+function fmt(k, v) {
+  if (typeof v === 'number' && UNIT_M.has(k)) return `${v.toFixed(2)} m${DATUM[k] ? ' ' + DATUM[k] : ''}`;
+  if (k === 'SFHA_TF') return v === 'T' ? 'Yes (T)' : v === 'F' ? 'No (F)' : v;
+  if (k === 'EFF_DATE' && typeof v === 'string') return v.slice(0, 10);
+  return esc(v);
+}
+function describe(k, v) {
+  const all = [...FLD_ZONE, ...ZONE_SUBTY];
+  if (k === 'FLD_ZONE' || k === 'fld_zone' || k === 'FLD_ZN_2PC' || k === 'ZONE_SUBTY') {
+    const hit = all.find(c => c[0] === v); return hit ? `<div class="desc">${esc(hit[2])}</div>` : '';
+  }
+  return '';
+}
+map.on('click', (e) => {
+  const pad = matchMedia('(pointer: coarse)').matches ? 8 : 4;
+  const bb = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+  const vis = (id) => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible';
+  // polygons: exactly under the tap; lines/points (and polygon outlines like panels): small tolerance box
+  const polyIds = ['abfe1-fill', 'abfe02-fill', 'S_FLD_HAZ_AR-fill', ...OTHER.filter(o => o[1] === 'outline').map(o => o[0] + '-hit')].filter(vis);
+  const otherIds = OTHER.filter(o => o[1] !== 'outline').map(o => o[0]).filter(vis);
+  const feats = [
+    ...(polyIds.length ? map.queryRenderedFeatures(e.point, { layers: polyIds }) : []),
+    ...(otherIds.length ? map.queryRenderedFeatures(bb, { layers: otherIds }) : []),
+  ];
+  const seen = new Set(), out = [];
+  for (const f of feats) {
+    const key = f.sourceLayer + JSON.stringify(f.properties); if (seen.has(key)) continue; seen.add(key); out.push(f);
+  }
+  // ensure the zone subtype shows as blank explicitly
+  out.forEach(f => { if (f.sourceLayer === 'S_FLD_HAZ_AR' && !('ZONE_SUBTY' in f.properties)) f.properties.ZONE_SUBTY = '(blank)'; });
+  const order = ['S_FLD_HAZ_AR', 'abfe1', 'abfe02'];
+  const rank = (f) => { const i = order.indexOf(f.sourceLayer); return i < 0 ? 9 : i; };
+  out.sort((a, b) => rank(a) - rank(b));
+  const body = info.querySelector('.ib');
+  if (!out.length) { body.innerHTML = '<p class="desc">No visible layer here. Turn layers on in the panel, or zoom in for line layers.</p>'; }
+  else body.innerHTML = out.map(f => {
+    const p = f.properties;
+    const rows = Object.keys(p).map(k => `<tr><td>${esc(FIELDS[k] || k)} <span class="code">${esc(k)}</span></td><td>${fmt(k, p[k])}${describe(k, p[k])}</td></tr>`).join('');
+    return `<div class="feat"><h3>${esc(NAMES[f.sourceLayer] || f.sourceLayer)} <span class="code desc">${esc(f.sourceLayer)}</span></h3><table>${rows}</table></div>`;
+  }).join('');
+  info.style.display = 'block';
+  map.getSource('hl').setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [e.lngLat.lng, e.lngLat.lat] } });
+  if (panel.classList.contains('open')) tg.click();
+});
+map.on('mousemove', (e) => {
+  const ids = ['abfe1-fill', 'abfe02-fill', 'S_FLD_HAZ_AR-fill', ...OTHER.map(o => o[0])].filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+  map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ids }).length ? 'pointer' : '';
+});
+</script>
+</body>
+</html>
