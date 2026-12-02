@@ -175,19 +175,19 @@ const DATUM = { STATIC_BFE: 'MSL', ELEV: 'MSL', WSEL_REG: 'MSL', WSEL: 'MSL' };
 const OTHER = [
   ['S_FIRM_PAN', 'outline', '#6b6b66', 'FIRM panel index: panel number, suffix and effective date', false],
   ['S_LOMR', 'outline', '#c8501e', 'Letters of Map Revision (LOMR): areas revised after the FIRM', true],
-  ['S_POL_AR', 'outline', '#3f3f3b', 'Political areas: NFIP community boundaries', false],
+  ['S_POL_AR', 'outline', '#3f3f3b', 'Political areas: NFIP community boundaries, from the FIRM database', false],
   ['S_BFE', 'line', '#1f1f1d', 'Base flood elevation lines (1% water-surface elevation, m MSL)', true],
   ['S_XS', 'line', '#2e7d32', 'Hydraulic cross sections (with 1% water-surface elevation)', false],
   ['S_FLD_HAZ_LN', 'line', '#5c6bc0', 'Flood hazard boundary lines (zone and SFHA limits)', false],
-  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines used on the FIRM. Not a complete stream network: it holds only the water features FEMA mapped as flooding sources, so coverage is uneven (denser in the east, sparse in the center and west). For a fuller network, turn on rios_quebradas', false],
+  ['S_WTR_LN', 'line', '#3d8fd6', 'Streams and shorelines from the FIRM database. Not a complete stream network: it holds only the water features FEMA mapped as flooding sources, so coverage is uneven (denser in the east, sparse in the center and west). For a fuller network, turn on rios_quebradas', false],
   ['rios_quebradas', 'line', '#1f6fc4', 'Ríos y quebradas: USGS 1:20,000 Digital Line Graph hydrography (digitized 1988–90 from the 7.5-minute topographic quads). Not a FIRM layer', false, 'rq'],
-  ['S_LEVEE', 'line', '#795548', 'Levees (centerlines)', false],
-  ['S_GEN_STRUCT', 'line', '#ad1457', 'Structures: bridges, culverts, dams, piers, seawalls', false],
+  ['S_LEVEE', 'line', '#795548', 'Levees (centerlines), from the FIRM database', false],
+  ['S_GEN_STRUCT', 'line', '#ad1457', 'Structures: bridges, culverts, dams, piers, seawalls, from the FIRM database', false],
   ['S_PROFIL_BASLN', 'line', '#00838f', 'Profile baselines: stream lines used for flood-profile stationing', false],
   ['S_CST_TSCT_LN', 'line', '#ef6c00', 'Coastal transects (wave and surge analysis)', false],
   ['S_TSCT_BASLN', 'line', '#8d6e63', 'Coastal transect baselines', false],
   ['S_STN_START', 'circle', '#00695c', 'Stream stationing start points', false],
-  ['S_BASE_INDEX', 'outline', '#9e9e9e', 'Base map (orthoimagery) tile index', false],
+  ['S_BASE_INDEX', 'outline', '#9e9e9e', 'Base map (orthoimagery) tile index, from the FIRM database', false],
   ['S_SUBMITTAL_INFO', 'outline', '#7b1fa2', 'Study submittal area (LOMR 13-02-1051P)', false],
 ];
 const NAMES = {
@@ -341,7 +341,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 
 function buildPanel() {
   const root = document.getElementById('groups');
-  ['S_FLD_HAZ_AR', 'abfe'].forEach(id => root.appendChild(polySection(id)));
+  ['abfe', 'S_FLD_HAZ_AR'].forEach(id => root.appendChild(polySection(id)));
   root.appendChild(otherSection());
 }
 function polySection(id) {
@@ -393,7 +393,9 @@ function polySection(id) {
   return sec;
 }
 const OTHER_ON = Object.fromEntries(OTHER.map(o => [o[0], o[4]]));
-const isFirmLayer = (id) => !OTHER.find(o => o[0] === id)[5];
+// flood-hazard layers that belong under the FIRM section; everything else goes to "Other layers"
+const FIRM_SUB = ['S_BFE', 'S_XS', 'S_FLD_HAZ_LN', 'S_CST_TSCT_LN', 'S_TSCT_BASLN', 'S_PROFIL_BASLN', 'S_STN_START', 'S_FIRM_PAN', 'S_LOMR', 'S_SUBMITTAL_INFO'];
+const isFirmLayer = (id) => FIRM_SUB.includes(id);
 // a FIRM line/index layer shows only when its own box is checked AND the FIRM section is on
 function applyOther(id) {
   if (!map.getLayer(id)) return;
@@ -417,20 +419,17 @@ function layerRows(list) {
 }
 function firmSubgroups() {
   const wrap = el('div');
-  const firm = OTHER.filter(o => !o[5]);
-  wrap.append(el('div', { class: 'subhd' }, 'FIRM lines and points', ),
-    el('div', { class: 'desc' }, 'From the same FIRM database. Lines appear when zoomed in.'),
-    layerRows(firm.filter(o => o[1] !== 'outline')),
-    el('div', { class: 'subhd' }, 'FIRM boundaries and indexes'),
-    el('div', { class: 'desc' }, 'Drawn as outlines only (no fill). Tap inside one to see its details.'),
-    layerRows(firm.filter(o => o[1] === 'outline')),
+  wrap.append(el('div', { class: 'subhd' }, 'FIRM additional layers'),
+    el('div', { class: 'desc' }, 'Lines, points and boundaries from the same FIRM. Lines appear when zoomed in; boundaries are drawn as outlines (tap inside for details).'),
+    layerRows(OTHER.filter(o => isFirmLayer(o[0]))),
     el('div', { class: 'desc', style: 'margin-top:6px' }, 'Tip: to see these over the ABFE without the FIRM colors, keep the FIRM on and uncheck its zone classes above.'));
   return wrap;
 }
 function otherSection() {
   const sec = el('div', { class: 'sec' });
   sec.append(el('div', { class: 'hd' }, '<span style="font-weight:600">Other layers</span>'));
-  sec.append(layerRows(OTHER.filter(o => o[5])));
+  const order = ['rios_quebradas', 'S_WTR_LN', 'S_LEVEE', 'S_GEN_STRUCT', 'S_POL_AR', 'S_BASE_INDEX'];
+  sec.append(layerRows(order.map(id => OTHER.find(o => o[0] === id))));
   return sec;
 }
 
