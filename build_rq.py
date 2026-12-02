@@ -9,5 +9,5 @@ cls = np.select(
 df['CLASS'] = cls
 df['DLG_CODE'] = df.MAJOR1.astype(str).str.zfill(3) + '-' + m1.astype(str).str.zfill(4) + np.where(m2 > 0, '/' + m2.astype(str).str.zfill(4), '')
 print(df.CLASS.value_counts().to_dict())
-bt.MINZ['rios_quebradas'] = 9
+bt.MINZ['rios_quebradas'] = 7
 bt.build({'rios_quebradas': bt.clean(df, ['NAME', 'CLASS', 'DLG_CODE'])}, 'out/rios_quebradas.pmtiles')

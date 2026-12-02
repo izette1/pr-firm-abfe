@@ -114,7 +114,7 @@ h1 { font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
 
     <div class="sec">
       <p class="note"><b>Datums and units differ.</b> FIRM elevations (BFE, static BFE, WSEL) are in <b>meters, MSL</b>. ABFE elevations are in <b>meters, PRVD02</b> (converted from feet). Don't compare the two directly without a datum conversion.</p>
-      <p class="note">Sources: FEMA FIRM database 72000C (12/16/2021); JP <span class="code">Hosted/ABFE</span> (1%) and <span class="code">ABFE_02pct</span> (0.2%) services (2026). Line layers appear when zoomed in. Data may differ from the current official versions.</p>
+      <p class="note">Sources: FEMA FIRM database 72000C (12/16/2021); JP <span class="code">Hosted/ABFE</span> (1%) and <span class="code">ABFE_02pct</span> (0.2%) services (2026). Data may differ from the current official versions.</p>
     </div>
   </aside>
   <div id="map"><div id="info"><div class="ih"><span>At this point</span><button class="x" aria-label="Close">✕</button></div><div class="ib"></div></div><div class="zoomhint" id="zoomhint"></div></div>
@@ -420,7 +420,7 @@ function layerRows(list) {
 function firmSubgroups() {
   const wrap = el('div');
   wrap.append(el('div', { class: 'subhd' }, 'FIRM additional layers'),
-    el('div', { class: 'desc' }, 'Lines, points and boundaries from the same FIRM. Lines appear when zoomed in; boundaries are drawn as outlines (tap inside for details).'),
+    el('div', { class: 'desc' }, 'Lines, points and boundaries from the same FIRM. Boundaries are drawn as outlines (tap inside for details); BFE values and cross-section letters label the lines when zoomed in close.'),
     layerRows(OTHER.filter(o => isFirmLayer(o[0]))),
     el('div', { class: 'desc', style: 'margin-top:6px' }, 'Tip: to see these over the ABFE without the FIRM colors, keep the FIRM on and uncheck its zone classes above.'));
   return wrap;
@@ -446,7 +446,7 @@ const panel = document.getElementById('panel'), tg = document.getElementById('to
 tg.onclick = () => { const o = panel.classList.toggle('open'); tg.setAttribute('aria-expanded', o); tg.querySelector('.chev').textContent = o ? 'Close ▼' : 'Layers ▲'; };
 
 // zoom hint for line layers
-const MINZ = { rios_quebradas: 9, S_FLD_HAZ_LN: 11, S_XS: 11, S_BFE: 11, S_CST_TSCT_LN: 11, S_STN_START: 11, S_GEN_STRUCT: 12, S_LEVEE: 10, S_PROFIL_BASLN: 10, S_TSCT_BASLN: 10, S_WTR_LN: 9 };
+const MINZ = {}; // all layers now draw from the island-wide view
 function updateHint() {
   const z = map.getZoom();
   const need = Object.entries(MINZ).filter(([id, mz]) => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible' && z < mz);
@@ -496,7 +496,7 @@ map.on('click', (e) => {
   if (POLY.abfe.on && (has('abfe02') || has('abfe1')))
     abfeNote = `<div class="feat"><h3>ABFE at this point</h3><div>${has('abfe1') ? '<b>Inside the 1% advisory floodplain</b>' : '<b>0.2% only</b>: outside the 1% advisory floodplain, inside the 0.2%'}</div></div>`;
   const body = info.querySelector('.ib');
-  if (!out.length) { body.innerHTML = '<p class="desc">No visible layer here. Turn layers on in the panel, or zoom in for line layers.</p>'; }
+  if (!out.length) { body.innerHTML = '<p class="desc">No visible layer here. Turn layers on in the panel.</p>'; }
   else body.innerHTML = abfeNote + out.map(f => {
     const p = f.properties;
     const rows = Object.keys(p).map(k => `<tr><td>${esc(FIELDS[k] || k)} <span class="code">${esc(k)}</span></td><td>${fmt(k, p[k])}${describe(k, p[k], f.sourceLayer)}</td></tr>`).join('');

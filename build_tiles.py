@@ -63,9 +63,9 @@ def load_firm():
 
 # zoom range per layer (min zoom); max is always ZMAX, MapLibre overzooms beyond it
 ZMAX = 14
-MINZ = {"S_FLD_HAZ_AR": 7, "S_FIRM_PAN": 7, "S_POL_AR": 7, "S_BASE_INDEX": 8, "S_LOMR": 7, "S_SUBMITTAL_INFO": 7,
-        "S_WTR_LN": 9, "S_FLD_HAZ_LN": 11, "S_LEVEE": 10, "S_PROFIL_BASLN": 10, "S_TSCT_BASLN": 10,
-        "S_CST_TSCT_LN": 11, "S_XS": 11, "S_BFE": 11, "S_GEN_STRUCT": 12, "S_STN_START": 11,
+MINZ = {"S_FLD_HAZ_AR": 7, "S_FIRM_PAN": 7, "S_POL_AR": 7, "S_BASE_INDEX": 7, "S_LOMR": 7, "S_SUBMITTAL_INFO": 7,
+        "S_WTR_LN": 7, "S_FLD_HAZ_LN": 7, "S_LEVEE": 7, "S_PROFIL_BASLN": 7, "S_TSCT_BASLN": 7,
+        "S_CST_TSCT_LN": 7, "S_XS": 7, "S_BFE": 7, "S_GEN_STRUCT": 7, "S_STN_START": 7,
         "abfe1": 7, "abfe02": 7}
 
 
