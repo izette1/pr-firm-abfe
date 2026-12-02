@@ -241,7 +241,7 @@ const POLY = {
   S_FLD_HAZ_AR: { src: 'firm', on: true, opacity: 0.55, by: 'FLD_ZONE', hidden: { FLD_ZONE: new Set(['X (minimal, unshaded)']), ZONE_SUBTY: new Set(['AREA OF MINIMAL FLOOD HAZARD']), SFHA_TF: new Set(['F']) },
     schemes: { FLD_ZONE: { cls: FIRM_ZONES }, ZONE_SUBTY: { cls: ZONE_SUBTY }, SFHA_TF: { cls: SFHA_TF }, STATIC_BFE: { ramp: true, label: 'Static BFE (m, MSL); only polygons with one flat elevation, mostly coastal VE/AE' } },
     labels: { FLD_ZONE: 'Zone', ZONE_SUBTY: 'Subtype', SFHA_TF: 'SFHA', STATIC_BFE: 'Static BFE' } },
-  abfe: { on: false, opacity: 0.55, by: 'extent', hidden: { extent: new Set(), fld_zone: new Set() },
+  abfe: { on: false, opacity: 0.55, by: 'fld_zone', hidden: { extent: new Set(), fld_zone: new Set() },
     schemes: { extent: { cls: EXTENT }, fld_zone: { cls: [...FLD_ZONE.filter(c => ['A', 'AE', 'AO', 'VE', 'Coastal A Zone'].includes(c[0])), ['0.2%', '#f0a33a', '0.2% only: outside the 1% floodplain (no zone label; shown for context)']] },
       st_bfe_m: { ramp: true, label: '1% static ABFE (m, PRVD02), from Hosted/ABFE' }, ST_BFE_m: { ramp: true, label: '0.2% static elevation (m, PRVD02), from ABFE_02pct (full 0.2% extent)' } },
     labels: { extent: 'Flood extent', fld_zone: '1% zone', st_bfe_m: '1% elevation', ST_BFE_m: '0.2% elevation' } },
