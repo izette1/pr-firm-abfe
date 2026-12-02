@@ -50,6 +50,7 @@ h1 { font: 400 1.35rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
 .rampl { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); }
 .op { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); margin: 4px 0; }
 .op input { flex: 1; }
+.subhd { font-weight: 600; font-size: .82rem; margin: 12px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); }
 .body.hidden { display: none; }
 .note { font-size: .75rem; color: var(--muted); margin: 6px 0 0; }
 .note b { color: var(--fg); font-weight: 600; }
@@ -363,8 +364,10 @@ function polySection(id) {
   const lg = el('div'); body.append(lg);
   const op = el('label', { class: 'op' }, 'Opacity '); const r = el('input', { type: 'range', min: '0.1', max: '1', step: '0.05' }); r.value = L.opacity;
   r.oninput = () => { L.opacity = +r.value; applyPoly(id); }; op.append(r); body.append(op);
+  if (id === 'S_FLD_HAZ_AR') body.append(firmSubgroups());
   sec.append(body);
-  cb.onchange = () => { L.on = cb.checked; body.classList.toggle('hidden', !L.on); applyPoly(id); };
+  cb.onchange = () => { L.on = cb.checked; body.classList.toggle('hidden', !L.on); applyPoly(id);
+    if (id === 'S_FLD_HAZ_AR') { OTHER.forEach(o => applyOther(o[0])); updateHint(); } };
   function drawLegend() {
     lg.replaceChildren();
     const s = L.schemes[L.by];
@@ -389,26 +392,45 @@ function polySection(id) {
   drawLegend();
   return sec;
 }
-function otherSection() {
-  const sec = el('div', { class: 'sec' });
-  sec.append(el('div', { class: 'hd' }, '<span style="font-weight:600">Other layers</span>'));
+const OTHER_ON = Object.fromEntries(OTHER.map(o => [o[0], o[4]]));
+const isFirmLayer = (id) => !OTHER.find(o => o[0] === id)[5];
+// a FIRM line/index layer shows only when its own box is checked AND the FIRM section is on
+function applyOther(id) {
+  if (!map.getLayer(id)) return;
+  const v = OTHER_ON[id] && (!isFirmLayer(id) || POLY.S_FLD_HAZ_AR.on) ? 'visible' : 'none';
+  [id, id + '-lbl', id + '-hit'].forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v); });
+}
+function layerRows(list) {
   const box = el('div', { class: 'legend' });
-  OTHER.forEach(([id, type, color, d, on]) => {
+  list.forEach(([id, type, color, d]) => {
+    const on = OTHER_ON[id];
     const row = el('label', { class: 'lg' + (on ? '' : ' off') });
     const c = el('input', { type: 'checkbox' }); c.checked = on;
     const sw = type === 'line' ? `<span class="sw ln" style="border-top-color:${color}"></span>`
       : type === 'circle' ? `<span class="sw" style="background:${color};border-radius:50%;width:12px"></span>`
       : `<span class="sw" style="background:transparent;border:2px ${id === 'S_FIRM_PAN' || id === 'S_BASE_INDEX' ? 'dashed' : 'solid'} ${color}"></span>`;
-    c.onchange = () => {
-      const v = c.checked ? 'visible' : 'none';
-      map.setLayoutProperty(id, 'visibility', v);
-      ['-lbl', '-hit'].forEach(s => { if (map.getLayer(id + s)) map.setLayoutProperty(id + s, 'visibility', v); });
-      row.classList.toggle('off', !c.checked); updateHint();
-    };
+    c.onchange = () => { OTHER_ON[id] = c.checked; applyOther(id); row.classList.toggle('off', !c.checked); updateHint(); };
     row.append(c, el('span', {}, sw), el('span', { class: 't' }, `<span class="code">${id}</span><span class="desc">${esc(d)}</span>`));
     box.append(row);
   });
-  sec.append(box);
+  return box;
+}
+function firmSubgroups() {
+  const wrap = el('div');
+  const firm = OTHER.filter(o => !o[5]);
+  wrap.append(el('div', { class: 'subhd' }, 'FIRM lines and points', ),
+    el('div', { class: 'desc' }, 'From the same FIRM database. Lines appear when zoomed in.'),
+    layerRows(firm.filter(o => o[1] !== 'outline')),
+    el('div', { class: 'subhd' }, 'FIRM boundaries and indexes'),
+    el('div', { class: 'desc' }, 'Drawn as outlines only (no fill). Tap inside one to see its details.'),
+    layerRows(firm.filter(o => o[1] === 'outline')),
+    el('div', { class: 'desc', style: 'margin-top:6px' }, 'Tip: to see these over the ABFE without the FIRM colors, keep the FIRM on and uncheck its zone classes above.'));
+  return wrap;
+}
+function otherSection() {
+  const sec = el('div', { class: 'sec' });
+  sec.append(el('div', { class: 'hd' }, '<span style="font-weight:600">Other layers</span>'));
+  sec.append(layerRows(OTHER.filter(o => o[5])));
   return sec;
 }
 
